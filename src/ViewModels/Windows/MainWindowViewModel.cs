@@ -106,8 +106,8 @@ public partial class MainWindowViewModel : BindableBase, IDisposable
 
         #region View -> ViewModel -> Model
         // TextBoxの内容変更
+        // 保存・終了時に最新の入力を取りこぼさないよう、デバウンスせず即時に反映する
         Text.Where(value => value is not null)
-            .Debounce(TimeSpan.FromMilliseconds(Defaults.TextBoxDebounce))
             .Subscribe(value => EditorService.Document.Text.Value = value)
             .AddTo(ref _disposableCollection);
         #endregion
