@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <Platforms>x64</Platforms>
+    <UseWPF>true</UseWPF>
   </PropertyGroup>
 
   <ItemGroup>
@@ -25,6 +26,20 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!--
+      MainWindow.xaml の Icon="/Resources/app.ico" は Application.ResourceAssembly
+      （テスト実行時はテストアセンブリ）基準で解決される。製品コードを変えずに
+      MainWindow を生成できるよう、同じアイコンをテスト側にも埋め込む。
+    -->
+    <Resource Include="..\src\Resources\app.ico" Link="Resources\app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      UseWPF を有効にすると WindowsDesktop SDK の暗黙 using に切り替わり、
+      System.IO が含まれなくなるため明示的に追加する。
+    -->
+    <Using Include="System.IO" />
     <Using Include="Xunit" />
   </ItemGroup>
 
