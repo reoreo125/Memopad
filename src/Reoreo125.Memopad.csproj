@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net11.0-windows</TargetFramework>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -18,13 +18,13 @@
   </ItemGroup>
   
   <ItemGroup>
-    <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.135" />
+    <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.161" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="Prism.Unity" Version="9.0.537" />
     <PackageReference Include="Prism.Wpf" Version="9.0.537" />
-    <PackageReference Include="R3" Version="1.3.0" />
-    <PackageReference Include="R3Extensions.WPF" Version="1.3.0" />
-    <PackageReference Include="UTF.Unknown" Version="2.6.0" />
+    <PackageReference Include="R3" Version="1.3.1" />
+    <PackageReference Include="R3Extensions.WPF" Version="1.3.1" />
+    <PackageReference Include="UTF.Unknown" Version="2.8.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -45,5 +45,18 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Reoreo125.Memopad.Tests" />
   </ItemGroup>
+
+  <!--
+    依存パッケージの DLL を bin サブフォルダーへ配置する。
+    RuntimeCopyLocalItems に DestinationSubDirectory を設定すると、
+    deps.json の localPath も bin/... になり、ホストがそのまま解決できる。
+    Memopad.exe / Memopad.dll / deps.json / runtimeconfig.json はルートに残す。
+  -->
+  <Target Name="MovePackageAssembliesToBin" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <RuntimeCopyLocalItems Update="@(RuntimeCopyLocalItems)"
+                             DestinationSubDirectory="bin\" />
+    </ItemGroup>
+  </Target>
   
 </Project>

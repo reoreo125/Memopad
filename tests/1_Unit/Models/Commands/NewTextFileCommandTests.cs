@@ -54,6 +54,9 @@ public class NewTextFileCommandTests
         saveDialogResult.Parameters.Add("filename", @"C:\temp\newfile.txt");
         DialogService.ShowSaveFile().Returns(saveDialogResult);
 
+        // 保存が成功したケースを想定
+        EditorService.SaveText(Arg.Any<string>()).Returns(true);
+
         var command = new NewTextFileCommand
         {
             EditorService = EditorService,
@@ -137,6 +140,32 @@ public class NewTextFileCommandTests
         DialogService.Received(1).ShowConfirmSave(Arg.Any<string>());
         DialogService.Received(1).ShowSaveFile();
         EditorService.DidNotReceiveWithAnyArgs().SaveText(string.Empty);
+        EditorService.DidNotReceiveWithAnyArgs().Reset();
+    }
+
+    [Fact(DisplayName = "【異常系】Execute:保存に失敗した場合、Resetせずに処理を中断すること")]
+    public void Execute_DirtyAndSaveFails_ShouldNotReset()
+    {
+        Document.IsDirty.Returns(new ReactiveProperty<bool>(true));
+        Document.FilePath.Returns(new ReactiveProperty<string>(string.Empty));
+        Document.FileNameWithoutExtension.Returns(new ReactiveProperty<string>("newfile"));
+
+        DialogService.ShowConfirmSave(Arg.Any<string>()).Returns(new DialogResult(ButtonResult.Yes));
+        var saveDialogResult = new DialogResult(ButtonResult.OK);
+        saveDialogResult.Parameters.Add("filename", @"C:\temp\newfile.txt");
+        DialogService.ShowSaveFile().Returns(saveDialogResult);
+        EditorService.SaveText(Arg.Any<string>()).Returns(false);
+
+        var command = new NewTextFileCommand
+        {
+            EditorService = EditorService,
+            DialogService = DialogService,
+            SaveTextFileCommand = SaveTextFileCommand
+        };
+
+        command.Execute(null);
+
+        EditorService.Received(1).SaveText(@"C:\temp\newfile.txt");
         EditorService.DidNotReceiveWithAnyArgs().Reset();
     }
 }

@@ -72,7 +72,7 @@ public partial class MainWindowViewModel : BindableBase, IDisposable
     public MainWindowViewModel(IEditorService editorService, ISettingsService settingsService)
     {
         _editorService = editorService ?? throw new ArgumentNullException(nameof(editorService));
-        _settingsService = settingsService ?? throw new ArgumentNullException(nameof(SettingsService));
+        _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
 
         #region Model -> ViewModel -> View
 
@@ -81,11 +81,17 @@ public partial class MainWindowViewModel : BindableBase, IDisposable
         Text = new BindableReactiveProperty<string>(string.Empty);
         FontFamily = SettingsService.Settings.FontFamilyName
             .ToBindableReactiveProperty(Defaults.FontFamilyName);
-        FontStyle = SettingsService.Settings.FontStyleName
-            .Select(name => FontStyleInfo.FromFontFamily(FontFamily.Value).First(value => value.Name == name).Style)
+        FontStyle = Observable.CombineLatest(
+                SettingsService.Settings.FontFamilyName,
+                SettingsService.Settings.FontStyleName,
+                FontStyleInfo.Resolve)
+            .Select(info => info.Style)
             .ToBindableReactiveProperty();
-        FontWeight = SettingsService.Settings.FontStyleName
-            .Select(name => FontStyleInfo.FromFontFamily(FontFamily.Value).First(value => value.Name == name).Weight)
+        FontWeight = Observable.CombineLatest(
+                SettingsService.Settings.FontFamilyName,
+                SettingsService.Settings.FontStyleName,
+                FontStyleInfo.Resolve)
+            .Select(info => info.Weight)
             .ToBindableReactiveProperty();
         FontSize = Observable.Merge(
                 SettingsService.Settings.ZoomLevel.AsUnitObservable(),
@@ -100,12 +106,13 @@ public partial class MainWindowViewModel : BindableBase, IDisposable
 
         #region View -> ViewModel -> Model
         // TextBoxの内容変更
+        // 保存・終了時に最新の入力を取りこぼさないよう、デバウンスせず即時に反映する
         Text.Where(value => value is not null)
-            .Debounce(TimeSpan.FromMilliseconds(Defaults.TextBoxDebounce))
             .Subscribe(value => EditorService.Document.Text.Value = value)
             .AddTo(ref _disposableCollection);
         #endregion
     }
+
     public void Dispose()
     {
         _disposableCollection.Dispose();

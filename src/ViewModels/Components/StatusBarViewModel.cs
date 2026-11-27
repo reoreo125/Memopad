@@ -19,12 +19,10 @@ public class StatusBarViewModel : BindableBase, IDisposable
     private readonly ISettingsService _settingsService;
 
 
-    private DisposableBag _disposableCollection = new();
-
     public StatusBarViewModel(IEditorService editorService, ISettingsService settingsService)
     {
-        _editorService = editorService ?? throw new ArgumentNullException(nameof(EditorService));
-        _settingsService = settingsService ?? throw new ArgumentNullException(nameof(SettingsService));
+        _editorService = editorService ?? throw new ArgumentNullException(nameof(editorService));
+        _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
 
         #region Model -> ViewModel -> View
 
@@ -71,6 +69,5 @@ public class StatusBarViewModel : BindableBase, IDisposable
     }
     public void Dispose()
     {
-        _disposableCollection.Dispose();
     }
 }

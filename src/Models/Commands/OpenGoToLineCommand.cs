@@ -13,13 +13,13 @@ public class OpenGoToLineCommand : CommandBase, IOpenGoToLineCommand
     [Dependency]
     public ISettingsService? SettingsService { get; set; }
 
-    public override bool CanExecute(object? parameter) => !SettingsService!.Settings.IsWordWrap.Value;
+    public override bool CanExecute(object? parameter) => SettingsService is not null && !SettingsService.Settings.IsWordWrap.Value;
 
     public override void Execute(object? parameter)
     {
-        if (EditorService is null) throw new Exception(nameof(EditorService));
-        if (DialogService is null) throw new Exception(nameof(DialogService));
-        if (SettingsService is null) throw new Exception(nameof(SettingsService));
+        RequireInjected(EditorService);
+        RequireInjected(DialogService);
+        RequireInjected(SettingsService);
 
         if (!CanExecute(null)) return;
 

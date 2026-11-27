@@ -5,6 +5,7 @@ using Microsoft.Win32;
 using Reoreo125.Memopad.Views.Dialogs;
 using IPrismDialogService = Prism.Dialogs.IDialogService;
 using PrismDialogService = Prism.Dialogs.DialogService;
+using PrismDialogWindow = Prism.Dialogs.DialogWindow;
 namespace Reoreo125.Memopad.Models;
 
 public interface IDialogService
@@ -30,6 +31,12 @@ public class DialogService : IDialogService
     public IPrismDialogService? PrismDialogService { get; set; }
     [Dependency]
     public ISettingsService? SettingsService { get; set; }
+
+    /// <summary>
+    /// モードレスダイアログの検索に使用するウィンドウ一覧。テストから差し替え可能にするため internal。
+    /// </summary>
+    internal Func<IEnumerable<Window>> WindowProvider { get; set; }
+        = () => Application.Current.Windows.Cast<Window>();
 
     public IDialogResult? ShowConfirmSave(string fileNameWithoutExtension)
     {
@@ -72,12 +79,14 @@ public class DialogService : IDialogService
     }
     public IDialogResult? ShowSaveFile()
     {
+        var lastOpenedFolderPath = GetLastOpenedFolderPath();
+
         var saveFileDialog = new SaveFileDialog
         {
             Title = "名前を付けて保存",
             Filter = "テキストファイル (*.txt)|*.txt|すべてのファイル (*.*)|*.*",
             DefaultExt = "txt",
-            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+            InitialDirectory = lastOpenedFolderPath
         };
 
         var resultBool = saveFileDialog.ShowDialog();
@@ -93,9 +102,21 @@ public class DialogService : IDialogService
 
         return dialogResult;
     }
+
+    /// <summary>
+    /// 保存ダイアログで使用する初期フォルダを取得する。設定が空の場合は既定のフォルダを返す。
+    /// </summary>
+    internal string GetLastOpenedFolderPath()
+    {
+        if (SettingsService is null) throw new InvalidOperationException($"{nameof(SettingsService)} が注入されていません。DIコンテナへの登録と [Dependency] 属性の付与を確認してください。");
+
+        var lastOpenedFolderPath = SettingsService.Settings.LastOpenedFolderPath.Value;
+        return string.IsNullOrEmpty(lastOpenedFolderPath) ? Defaults.LastOpenedFolderPath : lastOpenedFolderPath;
+    }
+
     public IDialogResult? ShowPrint()
     {
-        if (SettingsService is null) throw new Exception(nameof(SettingsService));
+        if (SettingsService is null) throw new InvalidOperationException($"{nameof(SettingsService)} が注入されていません。DIコンテナへの登録と [Dependency] 属性の付与を確認してください。");
 
         PrintDialog printDialog = new PrintDialog();
 
@@ -160,11 +181,21 @@ public class DialogService : IDialogService
     }
     private IDialogResult? ShowModelessWithoutParameters(Type dialogType)
     {
-        var existingWindow = Application.Current.Windows
-            .Cast<Window>()
-            .FirstOrDefault(w => w.GetType().Namespace?.StartsWith("Prism.Dialogs") is true);
-        if (existingWindow is not null) existingWindow.Close();
-        
+        // 同じダイアログが既に開いている場合は閉じずに前面へ出す
+        var existingWindow = WindowProvider()
+            .FirstOrDefault(w => w is PrismDialogWindow && w.Content?.GetType().Name == dialogType.Name);
+        if (existingWindow is not null)
+        {
+            if (existingWindow.WindowState == WindowState.Minimized) existingWindow.WindowState = WindowState.Normal;
+            existingWindow.Activate();
+            return null;
+        }
+
+        // 別種のモードレスダイアログ（検索/置換の反対側）が開いている場合は閉じてから新規表示する
+        var otherWindow = WindowProvider()
+            .FirstOrDefault(w => w is PrismDialogWindow);
+        otherWindow?.Close();
+
         IDialogResult? result = null;
         PrismDialogService.Show(
             dialogType.Name,

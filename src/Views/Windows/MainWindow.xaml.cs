@@ -13,7 +13,7 @@ public partial class MainWindow : Window, IDisposable
     [Dependency]
     public ZoomCommand? ZoomCommand { get; set; }
     [Dependency]
-    public ExitCommand? ExitCommand { get; set; }
+    public IExitCommand? ExitCommand { get; set; }
 
     private DisposableBag _disposableCollection = new();
 
@@ -21,7 +21,10 @@ public partial class MainWindow : Window, IDisposable
     {
         InitializeComponent();
 
-        if (DataContext is not MainWindowViewModel vm) throw new Exception(nameof(DataContext));
+        if (DataContext is not MainWindowViewModel vm)
+        {
+            throw new InvalidOperationException("DataContext が MainWindowViewModel として解決できませんでした。ViewModelLocator の設定を確認してください。");
+        }
 
         vm.EditorService.RequestCut
             .Subscribe(_ => EditorBox.Cut())
@@ -227,16 +230,20 @@ public partial class MainWindow : Window, IDisposable
                 var regex = new System.Text.RegularExpressions.Regex(
                     System.Text.RegularExpressions.Regex.Escape(args.SearchText), options);
 
-                var matches = regex.Matches(currentText);
-                var replacedCount = matches.Count;
+                // 置換を1回の走査で行い、同時にマッチ数を数える（MatchesとReplaceの二重走査を避ける）
+                // m.Result は Regex.Replace(input, replacement) と同じ置換規則（$1 など）を適用する
+                var replacedCount = 0;
+                string newText = regex.Replace(currentText, m =>
+                {
+                    replacedCount++;
+                    return m.Result(args.ReplaceText);
+                });
 
                 if (replacedCount == 0)
                 {
                     args.IsSuccess = false;
                     return;
                 }
-
-                string newText = regex.Replace(currentText, args.ReplaceText);
 
                 EditorBox.BeginChange();
                 try
@@ -275,12 +282,10 @@ public partial class MainWindow : Window, IDisposable
         {
             int caretIndex = textBox.CaretIndex;
 
-            string textUntilCaret = textBox.Text.Substring(0, caretIndex);
-
-            int line = textUntilCaret.Count(c => c == '\n') + 1;
-
-            int lastNewLineIndex = textUntilCaret.LastIndexOf('\n');
-            int column = caretIndex - lastNewLineIndex;
+            // 行/列はTextBoxのAPIから算出する（Substringでの全体走査を避ける）
+            int lineIndex = textBox.GetLineIndexFromCharacterIndex(caretIndex);
+            int line = lineIndex + 1;
+            int column = caretIndex - textBox.GetCharacterIndexFromLineIndex(lineIndex) + 1;
 
             if (DataContext is MainWindowViewModel vm)
             {
@@ -307,28 +312,19 @@ public partial class MainWindow : Window, IDisposable
                 case < 0:
                     ZoomCommand?.Execute(ZoomOperation.Out);
                     break;
-                case 0:
-                    ZoomCommand?.Execute(ZoomOperation.Default);
-                    break;
-                default:
             }
             
             e.Handled = true;
         }
     }
 
-    private bool _isclosing = false;
-    private async void MainWindow_Closing(object sender, CancelEventArgs e)
+    private void MainWindow_Closing(object sender, CancelEventArgs e)
     {
-        // 既定の動作をキャンセル
+        // 終了フロー（未保存確認→保存→Shutdown）はExitCommandに委譲するため、既定のClosingを取り消す
+        // シャットダウン起因のClosing再入では e.Cancel はWPFにより無視されるため、そのまま閉じる
+        // （ExitCommand内の終了要求済みガードにより、再入時は何も行われない）
         e.Cancel = true;
-
-        // 既に終了処理中なら何もしない（二重動作防止）
-        if (_isclosing) return;
-
-        _isclosing = true;
         ExitCommand!.Execute(null);
-        _isclosing = false;
     }
     
 

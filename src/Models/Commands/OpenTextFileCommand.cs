@@ -19,36 +19,11 @@ public class OpenTextFileCommand : CommandBase, IOpenTextFileCommand
 
     public override void Execute(object? parameter)
     {
-        if (EditorService is null) throw new Exception(nameof(EditorService));
-        if (MemopadDialogService is null) throw new Exception(nameof(MemopadDialogService));
-        if (SettingsService is null) throw new Exception(nameof(SettingsService));
+        RequireInjected(EditorService);
+        RequireInjected(MemopadDialogService);
+        RequireInjected(SettingsService);
 
-        var save = false;
-        if (EditorService.Document.IsDirty.CurrentValue)
-        {
-            IDialogResult?  result = MemopadDialogService.ShowConfirmSave(EditorService.Document.FileNameWithoutExtension.CurrentValue);
-            if (result is null) return;
-
-            if (result.Result is ButtonResult.Yes)
-            {
-                save = true;
-            }
-            else if (result.Result is ButtonResult.No) { }
-            else
-            {
-                return;
-            }
-        }
-
-        if(save && string.IsNullOrEmpty(EditorService.Document.FilePath.Value))
-        {
-            var saveFiledialogResult = MemopadDialogService.ShowSaveFile();
-
-            if (saveFiledialogResult is null) return;
-            if (saveFiledialogResult.Result is not ButtonResult.OK) return;
-
-            EditorService.Document.FilePath.Value = saveFiledialogResult.Parameters.GetValue<string>("filename");
-        }
+        if (CommandHelper.TryConfirmSave(EditorService, MemopadDialogService, out var save) is false) return;
 
         var lastOpenedFolderPath = SettingsService.Settings.LastOpenedFolderPath.Value;
         var openFilePathResult = MemopadDialogService.ShowOpenFile(lastOpenedFolderPath);
@@ -56,7 +31,9 @@ public class OpenTextFileCommand : CommandBase, IOpenTextFileCommand
         if (openFilePathResult is null) return;
         if (openFilePathResult.Result is not ButtonResult.OK) return;
 
-        if (save) EditorService.SaveText(EditorService.Document.FilePath.Value);
+        // 保存に失敗した場合はファイルを開かずに処理を中断する（編集中の内容を保持する）
+        if (save && EditorService.SaveText(EditorService.Document.FilePath.Value) is false) return;
+
         EditorService.LoadText(openFilePathResult.Parameters.GetValue<string>("filename"));
     }
 }

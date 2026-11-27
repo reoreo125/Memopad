@@ -62,6 +62,9 @@ public class ExitCommandTests
         saveDialogResult.Parameters.Add("filename", @"C:\temp\newfile.txt");
         DialogService.ShowSaveFile().Returns(saveDialogResult);
 
+        // 保存が成功したケースを想定
+        EditorService.SaveText(Arg.Any<string>()).Returns(true);
+
         var command = new ExitCommand
         {
             EditorService = EditorService,
@@ -138,6 +141,56 @@ public class ExitCommandTests
 
         DialogService.Received(1).ShowConfirmSave(Arg.Any<string>());
         DialogService.Received(1).ShowSaveFile();
+        EditorService.DidNotReceiveWithAnyArgs().SaveText(string.Empty);
+    }
+
+    [Fact(DisplayName = "【異常系】Execute:保存に失敗した場合、終了せず再実行可能であること")]
+    public void Execute_DirtyAndSaveFails_ShouldNotRequestShutdown()
+    {
+        Document.IsDirty.Returns(new ReactiveProperty<bool>(true));
+        Document.FilePath.Returns(new ReactiveProperty<string>(""));
+
+        DialogService.ShowConfirmSave(Arg.Any<string>()).Returns(new DialogResult(ButtonResult.Yes));
+        var saveDialogResult = new DialogResult(ButtonResult.OK);
+        saveDialogResult.Parameters.Add("filename", @"C:\temp\newfile.txt");
+        DialogService.ShowSaveFile().Returns(saveDialogResult);
+        EditorService.SaveText(Arg.Any<string>()).Returns(false);
+
+        var command = new ExitCommand
+        {
+            EditorService = EditorService,
+            DialogService = DialogService,
+            SaveAsTextFileCommand = SaveAsTextFileCommand
+        };
+
+        command.Execute(null);
+        command.Execute(null);
+
+        // 保存失敗時は _shutdownRequested が立たないため、再度確認ダイアログからやり直せる
+        DialogService.Received(2).ShowConfirmSave(Arg.Any<string>());
+        EditorService.Received(2).SaveText(@"C:\temp\newfile.txt");
+    }
+
+    [Fact(DisplayName = "【正常系】Execute:終了処理に進んだ後は再実行されないこと")]
+    public void Execute_AfterShutdownRequested_ShouldNotExecuteAgain()
+    {
+        Document.IsDirty.Returns(new ReactiveProperty<bool>(true));
+        Document.FileNameWithoutExtension.Returns(new ReactiveProperty<string>("Untitled"));
+
+        DialogService.ShowConfirmSave(Arg.Any<string>()).Returns(new DialogResult(ButtonResult.No));
+
+        var command = new ExitCommand
+        {
+            EditorService = EditorService,
+            DialogService = DialogService,
+            SaveAsTextFileCommand = SaveAsTextFileCommand
+        };
+
+        command.Execute(null);
+        command.Execute(null);
+
+        // 1回目で _shutdownRequested が立ち、2回目は確認ダイアログを表示せず即座に戻る
+        DialogService.Received(1).ShowConfirmSave(Arg.Any<string>());
         EditorService.DidNotReceiveWithAnyArgs().SaveText(string.Empty);
     }
 }

@@ -74,8 +74,8 @@ public class MainWindowViewModelTests
         viewModel.Dispose();
     }
 
-    [Fact(DisplayName = "【正常系】ViewModelのText変更がDebounce後にDocumentのTextに反映されること")]
-    public async Task Text_ShouldUpdateDocumentText_AfterDebounce()
+    [Fact(DisplayName = "【正常系】ViewModelのText変更が即時にDocumentのTextに反映されること")]
+    public void Text_ShouldUpdateDocumentText_Immediately()
     {
         EditorService.Document.Text.Returns(new ReactiveProperty<string>("Initial Content"));
 
@@ -83,13 +83,8 @@ public class MainWindowViewModelTests
 
         viewModel.Text.Value = "updated";
 
-        Assert.Equal("Initial Content", EditorService.Document.Text.Value);
-
-        // デバウンス期間（500ms）より長く待つ
-        await Task.Delay(Defaults.TextBoxDebounce + 50, TestContext.Current.CancellationToken);
-
         Assert.Equal("updated", EditorService.Document.Text.Value);
-        
+
         viewModel.Dispose();
     }
 

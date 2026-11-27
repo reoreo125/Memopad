@@ -16,38 +16,15 @@ public class NewTextFileCommand : CommandBase, INewTextFileCommand
 
     public override void Execute(object? parameter)
     {
-        if (EditorService is null) throw new Exception(nameof(EditorService));
-        if (DialogService is null) throw new Exception(nameof(DialogService));
-        if (SaveTextFileCommand is null) throw new Exception(nameof(SaveTextFileCommand));
+        RequireInjected(EditorService);
+        RequireInjected(DialogService);
+        RequireInjected(SaveTextFileCommand);
 
-        var save = false;
-        if (EditorService.Document.IsDirty.CurrentValue)
-        {
-            IDialogResult? result = DialogService.ShowConfirmSave(EditorService.Document.FileNameWithoutExtension.CurrentValue);
-            if (result is null) return;
+        if (CommandHelper.TryConfirmSave(EditorService, DialogService, out var save) is false) return;
 
-            if (result.Result is ButtonResult.Yes)
-            {
-                save = true;
-            }
-            else if (result.Result is ButtonResult.No) { }
-            else
-            {
-                return;
-            }
-        }
+        // 保存に失敗した場合は新規作成せずに処理を中断する（編集中の内容を保持する）
+        if (save && EditorService.SaveText(EditorService.Document.FilePath.Value) is false) return;
 
-        if (save && string.IsNullOrEmpty(EditorService.Document.FilePath.Value))
-        {
-            var saveFiledialogResult = DialogService.ShowSaveFile();
-
-            if (saveFiledialogResult is null) return;
-            if (saveFiledialogResult.Result is not ButtonResult.OK) return;
-
-            EditorService.Document.FilePath.Value = saveFiledialogResult.Parameters.GetValue<string>("filename");
-        }
-
-        if (save) EditorService.SaveText(EditorService.Document.FilePath.Value);
         EditorService.Reset();
     }
 }

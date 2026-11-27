@@ -23,8 +23,7 @@ public class SettingsService : ISettingsService, IDisposable
 
     public SettingsService()
     {
-        // 実行ファイルと同じディレクトリに「実行名.settings」というパスを作成
-        var exeName = Path.GetFileNameWithoutExtension(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'));
+        // 実行ファイルと同じディレクトリに「アセンブリ名.settings」というパスを作成
         var assemblyName = Assembly.GetExecutingAssembly().GetName().Name;
         _settingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"{assemblyName}.settings");
 
@@ -160,6 +159,8 @@ public class SettingsService : ISettingsService, IDisposable
 
     public void Dispose()
     {
+        // Debounceにより終了までに発火しない変更を取りこぼさないよう、破棄時に必ず最新の設定を書き出す
+        Save();
         _disposableCollection.Dispose();
     }
 }
